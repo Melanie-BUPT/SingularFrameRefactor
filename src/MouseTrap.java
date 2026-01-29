@@ -1,9 +1,15 @@
+import javax.swing.*;
+import java.awt.*;
 import java.awt.event.KeyEvent;
 import java.awt.event.KeyAdapter;
 
 public class MouseTrap {
 
-    static Frame f;
+    static JFrame mainFrame;
+    static JPanel mainPanel;
+    static CardLayout cardLayout;
+    static GamePanel gamePanel;
+    
     private static KeyAdapter listener;
     static Cell mousePos;
     static String currentDirection = "left";
@@ -11,14 +17,29 @@ public class MouseTrap {
     static boolean hasWon = false;
     static boolean showSolution = false;
 
-    private static void showMazeSelectionMenu() throws InterruptedException {
-        new MazeSelectionMenu();
+    private static final String MENU_PANEL = "Menu";
+    private static final String GAME_PANEL = "Game";
+
+    private static void showMazeSelectionMenu() {
+        cardLayout.show(mainPanel, MENU_PANEL);
+        mainFrame.pack();
+        mainFrame.setLocationRelativeTo(null);
     }
 
     public static void startGameWithExistingMaze() throws InterruptedException {
-        // Create new frame with the already selected maze and begin game
-        f = new Frame(MazeGenerator.rows, MazeGenerator.cols);
+        // Create new game panel with the already selected maze and begin game
+        gamePanel = new GamePanel(MazeGenerator.rows, MazeGenerator.cols);
+        
+        // Remove old game panel if exists (optional, but good for cleanup)
+        // Since we use a unique string key, adding again will effectively replace it in CardLayout usage
+        // but let's be explicit if needed. For now, just adding.
+        mainPanel.add(gamePanel, GAME_PANEL);
+        
         setupGameplay();
+        cardLayout.show(mainPanel, GAME_PANEL);
+        mainFrame.pack();
+        mainFrame.setLocationRelativeTo(null);
+        gamePanel.requestFocusInWindow();
     }
 
     private static void setupGameplay() {
@@ -29,10 +50,10 @@ public class MouseTrap {
         mousePos = MazeGenerator.cells[0][0];
         currentDirection = "right";
         
-        f.toggleWinOverlay(false);
+        gamePanel.toggleWinOverlay(false);
         setupKeyListener();
-        f.setFocusable(true);
-        f.requestFocusInWindow();
+        gamePanel.setFocusable(true);
+        gamePanel.requestFocusInWindow();
     }
 
     private static void setupKeyListener() {
@@ -63,41 +84,53 @@ public class MouseTrap {
                     mousePos = MazeGenerator.cells[newX][newY];
                     if (mousePos.x == MazeGenerator.cols - 1 && mousePos.y == MazeGenerator.rows - 1) {
                         hasWon = true;
-                        f.toggleWinOverlay(true);
+                        gamePanel.toggleWinOverlay(true);
                     }
                 }
-                f.graphics.repaint();
+                gamePanel.graphics.repaint();
             }
         };
-        f.addKeyListener(listener);
+        gamePanel.addKeyListener(listener);
     }
 
     public static void setShowSolution(boolean newValue) {
         showSolution = newValue;
-        f.requestFocusInWindow();
-        f.graphics.repaint();
+        if (gamePanel != null) {
+            gamePanel.requestFocusInWindow();
+            gamePanel.graphics.repaint();
+        }
     }
 
     public static void restartGame() {
         // Reset player position with same maze
         hasWon = false;
-        f.removeKeyListener(listener);
+        gamePanel.removeKeyListener(listener);
         setupGameplay();
-        f.resetButtons();
-        f.graphics.repaint();
+        gamePanel.resetButtons();
+        gamePanel.graphics.repaint();
     }
 
     public static void resetGame() throws InterruptedException {
         // Show maze selection menu for new maze
-        f.dispose();
         showMazeSelectionMenu();
     }
 
     public static void main(String args[]) {
-        try {
+        SwingUtilities.invokeLater(() -> {
+            mainFrame = new JFrame("Mouse Trap");
+            mainFrame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+            
+            cardLayout = new CardLayout();
+            mainPanel = new JPanel(cardLayout);
+            
+            mainPanel.add(new MazeSelectionPanel(), MENU_PANEL);
+            
+            mainFrame.add(mainPanel);
+            mainFrame.pack();
+            mainFrame.setLocationRelativeTo(null);
+            mainFrame.setVisible(true);
+            
             showMazeSelectionMenu();
-        } catch (InterruptedException ex) {
-            ex.printStackTrace();
-        }
+        });
     }
 }
